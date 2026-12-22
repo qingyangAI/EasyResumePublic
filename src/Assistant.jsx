@@ -498,9 +498,17 @@ export function Assistant({
               }}
             />
             <div className="row">
-              <button title="模型与工作区" onClick={() => show('settings')}>
+              <button title="账号与套餐" onClick={() => show('settings')}>
                 <span className={allowed ? 'dot ready' : 'dot'} />
-                {allowed ? (status.remote ? '云端模型' : '本地模型') : '连接 AI'}
+                {allowed
+                  ? status.remote
+                    ? '云端模型'
+                    : '本地模型'
+                  : status?.expired
+                    ? '套餐已到期'
+                    : status?.login
+                      ? '登录后使用 AI'
+                      : '连接 AI'}
                 <ChevronDown />
               </button>
               <span className="flex" />

@@ -1,5 +1,5 @@
 import { chromium } from 'playwright'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
@@ -111,12 +111,6 @@ try {
   await page.goto(root)
   await text('已保存至本机').waitFor({ state: 'attached' })
   const original = page.url()
-  if (process.env.TEST_SEAT) {
-    await page.getByTitle('AI 设置').click()
-    await page.locator('input[type=password]').fill((await readFile(process.env.TEST_SEAT, 'utf8')).trim())
-    await click('检测连接')
-    await page.locator('dialog').waitFor({ state: 'hidden' })
-  }
   await page.locator('.dot.ready').waitFor({ state: 'attached' })
   await click('JD 岗位分析')
   const jdBox = page.getByLabel('岗位描述（JD）')

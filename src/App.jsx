@@ -20,6 +20,7 @@ import {
   ListOrdered,
   Maximize,
   Menu,
+  MessagesSquare,
   Minimize,
   Minus,
   Palette,
@@ -43,8 +44,9 @@ import {
   Zap,
 } from 'lucide-react'
 import { Assistant } from './Assistant.jsx'
-import { api } from './api.js'
+import { api, silentLogin } from './api.js'
 import { Editor } from './Editor.jsx'
+import { Practice } from './Practice.jsx'
 import { Dialogs, Style } from './Dialogs.jsx'
 import { Canvas, Reading } from './Canvas.jsx'
 import { createDoc, hasContent, sections, normalize } from './model.js'
@@ -64,6 +66,7 @@ const icons = {
   custom: FileStack,
 }
 function firstModal() {
+  if (location.search.includes('login=failed')) return 'settings'
   if (location.pathname === '/templates') return 'templates'
   if (location.pathname === '/resumes') return 'library'
   return ''
@@ -74,7 +77,13 @@ export default function App({ library }) {
   const [records, setRecords] = useState(library.list)
   const [saved, saveState] = useState('已保存至本机')
   const [modal, open] = useState(firstModal)
-  const [message, tell] = useState(library.failed ? '部分旧版记录无法读取，原始数据已保留。请导入备份。' : '')
+  const [message, tell] = useState(
+    location.search.includes('login=failed')
+      ? '登录未完成，请再试一次'
+      : library.failed
+        ? '部分旧版记录无法读取，原始数据已保留。请导入备份。'
+        : '',
+  )
   const [preview, previewMode] = useState(false)
   const [zoom, scale] = useState(0)
   const [reading, readMode] = useState(true)
@@ -130,10 +139,21 @@ export default function App({ library }) {
     return next
   }
   useEffect(() => {
-    reload()
+    sessionStorage.removeItem('studio-seat')
+    let cancel
+    reload().then((state) => {
+      if (window.top === window && state?.login && !state.seat && !sessionStorage.getItem('signed-out')) {
+        cancel = silentLogin(reload)
+      }
+    })
+    window.addEventListener('resume-usage', reload)
     const onPop = () => open(firstModal())
     window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
+    return () => {
+      cancel?.()
+      window.removeEventListener('resume-usage', reload)
+      window.removeEventListener('popstate', onPop)
+    }
   }, [])
   useEffect(() => {
     function keep() {
@@ -353,6 +373,10 @@ export default function App({ library }) {
             <ScanSearch />
             JD 岗位分析
           </button>
+          <button onClick={() => show('practice')}>
+            <MessagesSquare />
+            模拟面试
+          </button>
           <button onClick={() => show('team')}>
             <Building2 />
             顾问工作台
@@ -390,8 +414,12 @@ export default function App({ library }) {
           <button className="workspace" onClick={() => show('settings')}>
             <span className="avatar">{status?.seat?.name?.[0] || <CircleUserRound />}</span>
             <div>
-              {status?.seat?.name || '个人工作区'}
-              <small>{status?.seat?.org || '本地存储'}</small>
+              <span>{status?.seat?.name || (status?.login ? '登录清扬账号' : '个人工作区')}</span>
+              <small>
+                {status?.expired
+                  ? '套餐已到期'
+                  : status?.plans?.[status.plan]?.name || (status?.login ? '账号与套餐' : '本地存储')}
+              </small>
             </div>
             <span className="flex" />
             <Settings />
@@ -577,7 +605,8 @@ export default function App({ library }) {
           </aside>
         </div>
       </div>
-      {modal && modal !== 'interview' && (
+      {modal === 'practice' && <Practice {...{ doc, change, show, status, notify }} add={select} />}
+      {modal && modal !== 'interview' && modal !== 'practice' && (
         <Dialogs
           key={modal}
           {...{ modal, show, doc, list, change, select, drop, notify, edit, reload, status }}

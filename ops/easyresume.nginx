@@ -1,10 +1,13 @@
-location = /api/easyresume/studio {
+location ~ ^/api/easyresume/(studio|callback)$ {
+    access_log off;
+    error_log /var/log/nginx/easyresume.error.log crit;
     client_max_body_size 2m;
-    proxy_pass http://127.0.0.1:4618/api/studio;
+    rewrite ^/api/easyresume/(studio|callback)$ /api/$1 break;
+    proxy_pass http://127.0.0.1:4618;
     proxy_http_version 1.1;
     proxy_set_header Host resume.qingyang.ai;
-    proxy_set_header Authorization $http_authorization;
-    proxy_set_header Cookie "";
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie $http_cookie;
     proxy_set_header Connection "";
     proxy_read_timeout 120s;
     proxy_buffering off;

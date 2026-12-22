@@ -78,6 +78,7 @@ export async function remove(id) {
   const tx = (await db).transaction(['settings', 'documents'], 'readwrite')
   await tx.objectStore('documents').delete(id)
   await tx.objectStore('settings').delete('interview:' + id)
+  await tx.objectStore('settings').delete('practice:' + id)
   await tx.done
 }
 export async function interviewReport(id) {
@@ -106,4 +107,13 @@ export async function readFile(file) {
   }
   const record = JSON.parse(await file.text())
   return createDoc(record.data ? record : { data: record })
+}
+
+export async function loadPractice(id) {
+  return (await db).get('settings', 'practice:' + id)
+}
+export async function savePractice(id, value) {
+  const database = await db
+  if (!value) return database.delete('settings', 'practice:' + id)
+  return database.put('settings', value, 'practice:' + id)
 }

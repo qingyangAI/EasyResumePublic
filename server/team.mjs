@@ -7,7 +7,7 @@ import { normalize } from '../src/model.js'
 import { z } from 'zod'
 
 let database
-function open() {
+export function open() {
   if (!database) {
     const file = process.env.RESUME_DATABASE || join(homedir(), '.easyresume', 'team.db')
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 })

@@ -152,7 +152,9 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
               ? '报告保存在本机，查看不消耗 AI 次数。'
               : status?.allowed
                 ? '只将 JD 发送至' + cloud + '，成功后计 1 次。'
-                : '分析需要工作区访问码，点击上方按钮连接。'}
+                : status?.expired
+                  ? '套餐已到期，请选择套餐。'
+                  : '登录清扬账号后可用，个人版自动开通。'}
         </small>
         {report && (
           <div className="row">
@@ -191,6 +193,11 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
         )}
         {warning && !modal && <small role="alert">{warning}</small>}
       </div>
+      <button className="tint wide" onClick={() => show('practice')}>
+        <MessagesSquare />
+        模拟面试 · 从回答中发现亮点
+        <ArrowRight />
+      </button>
       {!!target.length && (
         <>
           <h4>
@@ -333,6 +340,11 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
                                   )}
                                 </div>
                               </div>
+                              <button className="tint wide" onClick={() => show('practice')}>
+                                <MessagesSquare />
+                                通过模拟面试补充证据
+                                <ArrowRight />
+                              </button>
                               <h3>
                                 逐条优化 <small>仅勾选本人已核实的改写</small>
                               </h3>

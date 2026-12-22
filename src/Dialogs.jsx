@@ -25,6 +25,7 @@ import { createDoc, sections, hasContent, defaultStyle } from './model.js'
 import { backup, readFile } from './storage.js'
 import { Field } from './Editor.jsx'
 import { api } from './api.js'
+import { Account } from './Account.jsx'
 import { Modal } from './Modal.jsx'
 import { JobTemplates } from './utils/templates.js'
 import { layout } from './layout.js'
@@ -36,7 +37,7 @@ const titles = {
   style: '排版与样式',
   outline: '管理简历模块',
   export: '导出简历',
-  settings: 'AI 与工作区设置',
+  settings: '账号与套餐',
   team: '顾问工作台',
   rename: '简历名称',
 }
@@ -99,9 +100,9 @@ function Team({ doc, status, add, change, show, notify }) {
       {!status?.team ? (
         <>
           <h3>多人审阅</h3>
-          <p>连接企业服务后，可以在机构内共享快照、批注和另存副本。当前档案仅在本机。</p>
+          <p>团队版支持共享审阅快照和批注。当前档案仅在本机。</p>
           <button className="soft" onClick={() => show('settings')}>
-            连接机构席位
+            查看套餐
           </button>
         </>
       ) : (
@@ -278,7 +279,6 @@ export function Dialogs({
 }) {
   const [query, search] = useState('')
   const [filter, setFilter] = useState('全部')
-  const [password, setPassword] = useState('')
   const [warning, warn] = useState('')
   const [busy, setBusy] = useState(false)
   const [anon, mask] = useState(false)
@@ -334,7 +334,11 @@ export function Dialogs({
     notify('已生成 PDF')
   }
   return (
-    <Modal title={titles[modal]} close={close} large={['library', 'templates', 'team'].includes(modal)}>
+    <Modal
+      title={titles[modal]}
+      close={close}
+      large={['library', 'templates', 'team', 'settings'].includes(modal)}
+    >
       {warning && (
         <div className="notice" role="alert">
           {warning}
@@ -580,60 +584,7 @@ export function Dialogs({
           <small>JSON 包含当前内容、私人笔记、岗位描述和样式，不含版本历史。Excel 仅导出结构化字段。</small>
         </div>
       )}
-      {modal === 'settings' && (
-        <div className="form">
-          <b>{status?.configured && status.allowed ? '已连接 · ' + status.model : 'AI 尚未连接'}</b>
-          <p>
-            {status?.remote ? 'AI 请求将发送到管理员指定的云端模型。' : '本地服务通过 Ollama 处理 AI 请求。'}{' '}
-            分段改写会使用正文、岗位描述与指令。整份起草只发送你输入的材料。请先移除敏感信息。
-          </p>
-          {status?.remote && !status.allowed && (
-            <small>可免费编辑、保存和导出。使用 AI 或参与团队审阅，请填写工作区访问码。</small>
-          )}
-          <strong>{status?.seat ? status.seat.org + ' · ' + status.seat.name : '个人工作区'}</strong>
-          {status?.seat && (
-            <small>
-              有效期至 {status.seat.expires} · 本月 AI 已用 {status.used} / {status.seat.monthly} 次
-            </small>
-          )}
-          <label className="field">
-            <span>工作区访问码 · 仅本次标签页有效</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="off"
-            />
-          </label>
-          <div className="row">
-            <button
-              className="primary"
-              onClick={() =>
-                run(async () => {
-                  if (password.trim()) sessionStorage.setItem('studio-seat', password.trim())
-                  const state = await reload()
-                  if (!state?.allowed) throw Error('请检查访问码或有效期')
-                  if (!state.configured && !state.team) throw Error('模型尚未启动，请检查模型服务')
-                  close()
-                  notify('已连接 ' + state.model)
-                })
-              }
-            >
-              检测连接
-            </button>
-            <button
-              className="soft"
-              onClick={() => {
-                sessionStorage.removeItem('studio-seat')
-                reload()
-                close()
-              }}
-            >
-              退出席位
-            </button>
-          </div>
-        </div>
-      )}
+      {modal === 'settings' && <Account {...{ status, reload, run, busy, close, notify }} />}
       {modal === 'team' && <Team {...{ doc, status, add, change, show, notify }} />}
     </Modal>
   )

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { interviewRequest } from './interview.mjs'
+import { interviewRequest, practiceRequest } from './interview.mjs'
 
 const input = z.object({
   mode: z.enum(['draft', 'rewrite']),
@@ -29,6 +29,9 @@ export function engine() {
   return { model, remote, configured: !!model && (!remote || !!process.env.RESUME_MODEL_KEY) }
 }
 export async function assist(value, signal) {
+  if (value?.mode === 'probe' || value?.mode === 'recap') {
+    return { answer: await generate(practiceRequest(value), signal) }
+  }
   if (value?.mode === 'benchmark' || value?.mode === 'tailor') {
     const answer = await generate(interviewRequest(value), signal)
     return { answer }
@@ -97,7 +100,7 @@ async function generate(request, signal) {
         format,
         options: {
           temperature: 0.25,
-          num_ctx: ['benchmark', 'tailor'].includes(request.mode) ? 32768 : 12288,
+          num_ctx: ['draft', 'rewrite'].includes(request.mode) ? 12288 : 32768,
           num_predict: request.mode === 'rewrite' ? 1500 : 4200,
         },
       }
