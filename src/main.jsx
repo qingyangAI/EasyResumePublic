@@ -1,22 +1,15 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
-import App from './App'
+import { createRoot } from 'react-dom/client'
+import App from './App.jsx'
+import { loadLibrary } from './storage.js'
 import './index.css'
-import { LoadFontForPage } from './utils/loadFont'
-
-// 在应用启动时加载字体
-LoadFontForPage().then((loaded) => {
-  if (loaded) {
-    console.log('页面字体加载完成')
-  }
-})
-
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-  </React.StrictMode>,
-)
-
+const root = createRoot(document.getElementById('root'))
+root.render(<div className="opening">正在打开简历…</div>)
+loadLibrary()
+  .then((library) => root.render(<App library={library} />))
+  .catch(() =>
+    root.render(
+      <div className="opening">
+        无法打开本地简历库。请允许此网站使用浏览器存储，然后重新加载。原有数据未清除。
+      </div>,
+    ),
+  )

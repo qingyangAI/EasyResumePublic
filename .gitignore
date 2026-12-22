@@ -31,3 +31,9 @@ yarn-error.log*
 # Cursor
 .cursorignore
 .cursorindexingignore
+
+.env
+.env.*
+!.env.example
+.local/
+test-results/

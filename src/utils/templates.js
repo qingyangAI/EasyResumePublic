@@ -1,5 +1,4 @@
-import { GetDefaultResumeData, GenerateId } from './resumeData'
-
+import { GetDefaultResumeData } from './empty.js'
 // 岗位模板配置
 export const JobTemplates = {
   // 技术类
@@ -526,53 +525,3 @@ export const JobTemplates = {
     data: () => GetDefaultResumeData()
   }
 }
-
-// 按分类组织模板
-export const TemplatesByCategory = {
-  '技术': ['frontend-engineer', 'backend-engineer', 'fullstack-engineer', 'mobile-engineer', 'devops-engineer', 'data-engineer', 'ai-engineer', 'test-engineer'],
-  '产品': ['product-manager', 'product-designer'],
-  '运营': ['operation-manager', 'marketing-manager'],
-  '设计': ['ui-designer', 'graphic-designer'],
-  '管理': ['project-manager', 'hr-manager'],
-  '销售': ['sales-manager', 'bd-manager'],
-  '财务': ['finance-manager'],
-  '咨询': ['consultant'],
-  '其他': ['empty']
-}
-
-// 创建模板简历
-export const CreateTemplateResume = (templateKey) => {
-  const template = JobTemplates[templateKey]
-  if (!template) {
-    return null
-  }
-  
-  return {
-    id: GenerateId(),
-    name: template.name,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    isTemplate: false,
-    data: template.data()
-  }
-}
-
-// 获取所有模板
-export const GetAllTemplates = () => {
-  return Object.entries(JobTemplates).map(([key, template]) => ({
-    key,
-    ...template
-  }))
-}
-
-// 按分类获取模板
-export const GetTemplatesByCategory = () => {
-  return Object.entries(TemplatesByCategory).map(([category, keys]) => ({
-    category,
-    templates: keys.map(key => ({
-      key,
-      ...JobTemplates[key]
-    }))
-  }))
-}
-

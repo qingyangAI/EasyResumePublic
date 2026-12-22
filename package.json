@@ -1,32 +1,47 @@
 {
   "name": "easy-resume",
-  "version": "1.0.0",
+  "private": true,
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/start.mjs",
+    "check": "eslint src server api tests && bun run typecheck && vite build",
+    "verify": "node tests/smoke.mjs",
+    "typecheck": "cd .. && bun check --project \"$OLDPWD/tsconfig.json\""
   },
   "dependencies": {
-    "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
-    "html2canvas": "^1.4.1",
-    "html2pdf.js": "^0.12.1",
-    "jspdf": "^2.5.1",
-    "pdfmake": "^0.2.20",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-router-dom": "^6.20.0",
-    "xlsx": "^0.18.5"
+    "docx": "^9.19.0",
+    "exceljs": "^4.4.0",
+    "idb": "^8.0.3",
+    "jspdf": "^4.0.0",
+    "lucide-react": "^0.548.0",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sirv": "^3.0.1",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@types/react": "^18.2.43",
-    "@types/react-dom": "^18.2.17",
-    "@vitejs/plugin-react": "^4.2.1",
-    "autoprefixer": "^10.4.16",
-    "postcss": "^8.4.32",
-    "tailwindcss": "^3.3.6",
-    "vite": "^5.0.8"
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^5.1.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react": "^7.37.5",
+    "globals": "^16.5.0",
+    "playwright": "^1.57.0",
+    "prettier": "^3.10.3",
+    "vite": "^7.3.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
+    }
   }
 }
