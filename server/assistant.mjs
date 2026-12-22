@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { interviewRequest } from './interview.mjs'
 
 const input = z.object({
   mode: z.enum(['draft', 'rewrite']),
@@ -28,6 +29,10 @@ export function engine() {
   return { model, remote, configured: !!model && (!remote || !!process.env.RESUME_MODEL_KEY) }
 }
 export async function assist(value, signal) {
+  if (value?.mode === 'benchmark' || value?.mode === 'tailor') {
+    const answer = await generate(interviewRequest(value), signal)
+    return { answer }
+  }
   const form = input.parse(value)
   const full = form.mode === 'draft'
   const schema = full ? draft : result
@@ -38,27 +43,42 @@ export async function assist(value, signal) {
       ? '把用户提供的真实经历整理为可编辑的完整简历，技术和工具名称放入 tags。先提取个人信息。将“我叫”或“姓名”后的本人姓名原样写入 personalInfo.name，将“应聘”或“求职意向”后的目标岗位写入 personalInfo.title。姓名和联系方式只能取自用户原文，输出前核对不要遗漏。'
       : '仅重写目标字段。previous 是上轮建议，可参考其措辞，但不能把建议当作新事实。原文有多行时每一行都必须保留，逐条对应。text 是要直接写入简历的纯文本，不要标题、Markdown、项目符号或解释，保留原文使用的分行，经历成果每行一条。如果事实不足，在 question 追问一条具体问题，否则 question 留空。',
   ].join('\n')
+  const content = full
+    ? '从以下材料提取一份简历。\n' + form.instruction
+    : [
+        '目标段落 ' + form.section,
+        '已有证据，仅作事实参考\n' + form.context,
+        form.jd && '岗位要求\n' + form.jd,
+        form.previous && '上一版建议\n' + form.previous,
+        '待改写的唯一原文\n' + form.original,
+        '本次写作要求\n' + form.instruction,
+        '写出一个措辞明显不同的版本。提炼动作、对象、可验证结果，删去自我评价和套话。保持每一条的事实归属，不能照抄原句。',
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+  const answer = await generate({ mode: form.mode, schema, system, content }, signal)
+  const source = full ? form.instruction : [form.original, form.instruction].join(' ')
+  const numbers = (text) => text.match(/\d+(?:\.\d+)?%?/g) || []
+  const output = 'text' in answer ? answer.text : JSON.stringify(answer)
+  const added = [
+    ...new Set(numbers(output).filter((n) => !numbers(source).includes(n))),
+    ...['主导', '独立', '牵头', '领导', '负责', '首创'].filter(
+      (term) => output.includes(term) && !(full ? source : form.original).includes(term),
+    ),
+  ]
+  return { answer, added }
+}
+
+async function generate(request, signal) {
   const config = engine()
-  const format = z.toJSONSchema(schema)
+  const format = z.toJSONSchema(request.schema)
   const strict = config.remote && process.env.RESUME_STRUCTURED_OUTPUT === '1'
   const messages = [
-    { role: 'system', content: system + (config.remote && !strict ? ' JSON 结构 ' + JSON.stringify(format) : '') },
     {
-      role: 'user',
-      content: full
-        ? '从以下材料提取一份简历。\n' + form.instruction
-        : [
-            '目标段落 ' + form.section,
-            '已有证据，仅作事实参考\n' + form.context,
-            form.jd && '岗位要求\n' + form.jd,
-            form.previous && '上一版建议\n' + form.previous,
-            '待改写的唯一原文\n' + form.original,
-            '本次写作要求\n' + form.instruction,
-            '写出一个措辞明显不同的版本。提炼动作、对象、可验证结果，删去自我评价和套话。保持每一条的事实归属，不能照抄原句。',
-          ]
-            .filter(Boolean)
-            .join('\n\n'),
+      role: 'system',
+      content: request.system + (config.remote && !strict ? ' JSON 结构 ' + JSON.stringify(format) : ''),
     },
+    { role: 'user', content: request.content },
   ]
   const payload = config.remote
     ? {
@@ -66,7 +86,7 @@ export async function assist(value, signal) {
         model: config.model,
         temperature: 0.25,
         response_format: strict
-          ? { type: 'json_schema', json_schema: { name: form.mode, strict: true, schema: format } }
+          ? { type: 'json_schema', json_schema: { name: request.mode, strict: true, schema: format } }
           : { type: 'json_object' },
       }
     : {
@@ -75,7 +95,11 @@ export async function assist(value, signal) {
         stream: false,
         think: false,
         format,
-        options: { temperature: 0.25, num_ctx: 12288, num_predict: full ? 3500 : 1500 },
+        options: {
+          temperature: 0.25,
+          num_ctx: ['benchmark', 'tailor'].includes(request.mode) ? 32768 : 12288,
+          num_predict: request.mode === 'rewrite' ? 1500 : 4200,
+        },
       }
   const url = process.env.RESUME_MODEL_URL || 'http://127.0.0.1:11434/api/chat'
   const response = await fetch(url, {
@@ -90,15 +114,5 @@ export async function assist(value, signal) {
   if (!response.ok) throw Error('模型服务未响应，请检查服务和模型名称')
   const data = await response.json()
   const content = config.remote ? data.choices?.[0]?.message?.content : data.message?.content
-  const answer = schema.parse(JSON.parse(content))
-  const source = full ? form.instruction : [form.original, form.instruction].join(' ')
-  const numbers = (text) => text.match(/\d+(?:\.\d+)?%?/g) || []
-  const output = 'text' in answer ? answer.text : JSON.stringify(answer)
-  const added = [
-    ...new Set(numbers(output).filter((n) => !numbers(source).includes(n))),
-    ...['主导', '独立', '牵头', '领导', '负责', '首创'].filter(
-      (term) => output.includes(term) && !(full ? source : form.original).includes(term),
-    ),
-  ]
-  return { answer, added }
+  return request.schema.parse(JSON.parse(content))
 }

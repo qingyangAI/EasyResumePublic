@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -20,12 +20,12 @@ import {
   Sheet,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react'
 import { createDoc, sections, hasContent, defaultStyle } from './model.js'
 import { backup, readFile } from './storage.js'
 import { Field } from './Editor.jsx'
-import { api } from './Assistant.jsx'
+import { api } from './api.js'
+import { Modal } from './Modal.jsx'
 import { JobTemplates } from './utils/templates.js'
 import { layout } from './layout.js'
 
@@ -39,35 +39,6 @@ const titles = {
   settings: 'AI 与工作区设置',
   team: '顾问工作台',
   rename: '简历名称',
-}
-export function Modal({ close, title, large, children }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const dialog = ref.current
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      className={large ? 'large' : ''}
-      onClick={(e) => {
-        if (e.target === ref.current) close()
-      }}
-    >
-      <div className="modal-body">
-        <div className="panel-title">
-          <b>{title}</b>
-          <span className="flex" />
-          <button aria-label="关闭" onClick={close}>
-            <X />
-          </button>
-        </div>
-        <div className="modal-inner">{children}</div>
-      </div>
-    </dialog>
-  )
 }
 function Team({ doc, status, add, change, show, notify }) {
   const [reviews, setReviews] = useState([])

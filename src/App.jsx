@@ -16,6 +16,7 @@ import {
   GraduationCap,
   History,
   LayoutGrid,
+  ScanSearch,
   ListOrdered,
   Maximize,
   Menu,
@@ -41,7 +42,8 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { Assistant, api } from './Assistant.jsx'
+import { Assistant } from './Assistant.jsx'
+import { api } from './api.js'
 import { Editor } from './Editor.jsx'
 import { Dialogs, Style } from './Dialogs.jsx'
 import { Canvas, Reading } from './Canvas.jsx'
@@ -341,6 +343,16 @@ export default function App({ library }) {
             <LayoutGrid />
             模板中心
           </button>
+          <button
+            onClick={() => {
+              setNav(false)
+              previewMode(false)
+              assistant('match')
+            }}
+          >
+            <ScanSearch />
+            JD 岗位分析
+          </button>
           <button onClick={() => show('team')}>
             <Building2 />
             顾问工作台
@@ -558,14 +570,14 @@ export default function App({ library }) {
             <div className="assistant-host" hidden={editing || styling}>
               <Assistant
                 key={doc.id}
-                {...{ doc, context, setContext, edit, change, show, status, tab, setTab, notify }}
+                {...{ doc, context, setContext, edit, change, show, modal, status, tab, setTab, notify }}
                 add={select}
               />
             </div>
           </aside>
         </div>
       </div>
-      {modal && (
+      {modal && modal !== 'interview' && (
         <Dialogs
           key={modal}
           {...{ modal, show, doc, list, change, select, drop, notify, edit, reload, status }}

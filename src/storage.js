@@ -75,7 +75,18 @@ export async function store(doc, base) {
   await tx.done
 }
 export async function remove(id) {
-  await (await db).delete('documents', id)
+  const tx = (await db).transaction(['settings', 'documents'], 'readwrite')
+  await tx.objectStore('documents').delete(id)
+  await tx.objectStore('settings').delete('interview:' + id)
+  await tx.done
+}
+export async function interviewReport(id) {
+  return (await db).get('settings', 'interview:' + id)
+}
+export async function saveInterview(id, report) {
+  const database = await db
+  if (!report) return database.delete('settings', 'interview:' + id)
+  return database.put('settings', report, 'interview:' + id)
 }
 export function backup(doc) {
   const url = URL.createObjectURL(

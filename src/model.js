@@ -313,7 +313,16 @@ export function keywords(doc) {
     ...new Set([
       ...dict.filter((t) => doc.jd.includes(t)),
       ...(doc.jd.match(/[A-Za-z][a-zA-Z0-9+#.-]{1,32}/g) || []),
-      ...doc.jd.split(/[，、,\n；;\s]/).filter((t) => /^[\u4e00-\u9fa5]{2,7}$/.test(t)),
+      ...doc.jd
+        .split(/[，、,\n；;\s]/)
+        .map((term) => term.replace(/^(熟悉|掌握|精通|具备|结合|熟练|擅长|负责|有)/, ''))
+        .filter(
+          (term) =>
+            /^[\u4e00-\u9fa5]{2,7}$/.test(term) &&
+            !/^(要求|以上|熟练|年经验|年以上|工作经验|年工作经验|优先|加分项|岗位职责|职位描述|岗位要求)$/.test(
+              term,
+            ),
+        ),
     ]),
   ]
   const content = plain(doc).toLowerCase()

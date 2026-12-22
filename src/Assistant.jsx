@@ -6,7 +6,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  CopyPlus,
   CornerDownLeft,
   Feather,
   Focus,
@@ -16,24 +15,12 @@ import {
   Settings2,
   Sparkles,
   Square,
-  WandSparkles,
   RotateCcw,
 } from 'lucide-react'
-import { checks, createDoc, keywords, multiple, plain, readPart, sections, setPart } from './model.js'
-import { Field } from './Editor.jsx'
+import { checks, createDoc, multiple, plain, readPart, sections, setPart } from './model.js'
+import { JobMatch } from './JobMatch.jsx'
+import { api } from './api.js'
 
-export async function api(action, body, signal) {
-  const key = sessionStorage.getItem('studio-seat')
-  const res = await fetch('/api/studio?action=' + action, {
-    method: body ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : {}) },
-    body: body && JSON.stringify(body),
-    signal,
-  })
-  const data = await res.json().catch(() => ({ error: '请连接 EasyResume 服务' }))
-  if (!res.ok || data.error) throw Error(data.error || '服务暂时不可用')
-  return data
-}
 const prompts = [
   {
     Icon: Feather,
@@ -88,6 +75,7 @@ export function Assistant({
   change,
   add,
   show,
+  modal,
   status,
   tab,
   setTab,
@@ -131,7 +119,6 @@ export function Assistant({
   const composer = useRef(null)
   const draft = tab === 'draft'
   const cases = checks(doc)
-  const target = keywords(doc)
   const options = Object.keys(sections)
     .filter((k) => k !== 'personalInfo')
     .flatMap((k) => {
@@ -466,49 +453,11 @@ export function Assistant({
           </>
         )}
         {tab === 'match' && (
-          <>
-            <h3>目标职位</h3>
-            <p>粘贴职位描述（JD），对照简历中已经写明的技能和经验。</p>
-            <Field
-              name="岗位描述"
-              value={doc.jd}
-              large
-              rows={7}
-              change={(v) => change((d) => (d.jd = v))}
-              placeholder="例如：有 B 端产品设计经验，熟悉 Figma、用户研究和设计系统…"
-            />
-            {!!target.length && (
-              <>
-                <h4>
-                  已覆盖 {target.filter((k) => k.hit).length} / {target.length} 个关键词
-                </h4>
-                <div className="wrap">
-                  {target.map((t) => (
-                    <span className={t.hit ? 'hit chip' : 'chip'} key={t.name}>
-                      {t.hit ? '✓ ' : ''}
-                      {t.name}
-                    </span>
-                  ))}
-                </div>
-                <small>本地字面匹配，灰色词未在简历中找到。</small>
-              </>
-            )}
-            <button
-              className="soft wide"
-              onClick={() => add(createDoc({ ...doc, name: doc.name + ' · 定向版' }))}
-            >
-              <CopyPlus />
-              创建投递副本
-            </button>
-            <button
-              className="primary wide"
-              disabled={!doc.jd.trim()}
-              onClick={() => send('根据目标岗位调整当前段落顺序与重点，仅使用简历已证明的事实。')}
-            >
-              <WandSparkles />
-              针对岗位改写 · {sections[active.key]}
-            </button>
-          </>
+          <JobMatch
+            {...{ doc, change, add, notify, modal, show, status }}
+            section={sections[active.key]}
+            rewrite={() => send('根据目标岗位调整当前段落顺序与重点，仅使用简历已证明的事实。')}
+          />
         )}
         {tab === 'inspect' && (
           <>
