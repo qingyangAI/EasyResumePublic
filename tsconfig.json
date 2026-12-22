@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "api", "server", "vite.config.js"]
+  "include": ["src", "server", "vite.config.js"]
 }

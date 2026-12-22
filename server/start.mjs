@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import sirv from 'sirv'
-import handle from '../api/studio.js'
+import handle from './studio.mjs'
 const assets = sirv('dist', { single: true })
 const port = Number(process.env.PORT || 4618)
 createServer((req, res) => {

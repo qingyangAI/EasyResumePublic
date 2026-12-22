@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { chromium } from 'playwright'
 import sirv from 'sirv'
-import handle from '../api/studio.js'
+import handle from '../server/studio.mjs'
 import { sample } from '../src/model.js'
 
 const temp = await mkdtemp(join(tmpdir(), 'easyresume-team-'))

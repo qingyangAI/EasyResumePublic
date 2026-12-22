@@ -1,0 +1,22 @@
+[Unit]
+Description=EasyResume workspace API
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=easyresume
+Group=easyresume
+WorkingDirectory=/opt/easyresume/current
+EnvironmentFile=/etc/easyresume/service.env
+ExecStart=/usr/bin/node server/start.mjs
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/easyresume
+
+[Install]
+WantedBy=multi-user.target

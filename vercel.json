@@ -1,1 +1,10 @@
-{"rewrites":[{"source":"/editor/:id","destination":"/index.html"},{"source":"/templates","destination":"/index.html"},{"source":"/resumes","destination":"/index.html"}]}
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/studio", "destination": "https://api.qingyang.ai/api/easyresume/studio" },
+    { "source": "/editor/:id", "destination": "/index.html" },
+    { "source": "/templates", "destination": "/index.html" },
+    { "source": "/resumes", "destination": "/index.html" }
+  ]
+}

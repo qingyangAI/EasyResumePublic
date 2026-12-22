@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import handle from './api/studio.js'
+import handle from './server/studio.mjs'
 
 function api(app) {
   app.middlewares.use('/api/studio', handle)

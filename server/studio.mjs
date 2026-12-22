@@ -1,5 +1,5 @@
-import { seats } from '../server/seats.mjs'
-import { assist, engine } from '../server/assistant.mjs'
+import { seats } from './seats.mjs'
+import { assist, engine } from './assistant.mjs'
 
 export default async function handle(req, res) {
   function send(status, body) {
@@ -31,7 +31,7 @@ export default async function handle(req, res) {
       state.configured = !!tags?.models?.some((m) => m.name === state.model)
     }
     if (seat && !process.env.VERCEL) {
-      const { quota } = await import('../server/team.mjs')
+      const { quota } = await import('./team.mjs')
       return send(200, { ...state, allowed, seat, team: group, used: quota(seat).used() })
     }
     return send(200, { ...state, allowed, seat, team: group, used: null })
@@ -57,14 +57,14 @@ export default async function handle(req, res) {
     }
     if (action === 'team') {
       if (!group) return send(403, { error: '需要连接企业版服务' })
-      const { team } = await import('../server/team.mjs')
+      const { team } = await import('./team.mjs')
       const result = team(seat, req.method, body)
       return send(result.error ? 403 : 200, result)
     }
     if (req.method !== 'POST' || action !== 'assist') return send(404, { error: '无此操作' })
     if (seat) {
       if (process.env.VERCEL) return send(403, { error: '请连接独立的席位与模型服务' })
-      const { quota } = await import('../server/team.mjs')
+      const { quota } = await import('./team.mjs')
       usage = quota(seat)
       if (!usage.take()) return send(429, { error: '本月 AI 额度已用完，请联系管理员' })
     }

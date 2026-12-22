@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "node server/start.mjs",
-    "check": "eslint src server api tests && bun run typecheck && vite build",
+    "check": "eslint src server tests && bun run typecheck && vite build",
     "verify": "node tests/smoke.mjs",
     "typecheck": "cd .. && bun check --project \"$OLDPWD/tsconfig.json\""
   },

@@ -616,6 +616,9 @@ export function Dialogs({
             {status?.remote ? 'AI 请求将发送到管理员指定的云端模型。' : '本地服务通过 Ollama 处理 AI 请求。'}{' '}
             分段改写会使用正文、岗位描述与指令。整份起草只发送你输入的材料。请先移除敏感信息。
           </p>
+          {status?.remote && !status.allowed && (
+            <small>可免费编辑、保存和导出。使用 AI 或参与团队审阅，请填写工作区访问码。</small>
+          )}
           <strong>{status?.seat ? status.seat.org + ' · ' + status.seat.name : '个人工作区'}</strong>
           {status?.seat && (
             <small>

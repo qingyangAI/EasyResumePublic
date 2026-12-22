@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
-import normal from '../public/fonts/Noto_Sans_SC/static/NotoSansSC-Regular.ttf?url'
-import heavy from '../public/fonts/Noto_Sans_SC/static/NotoSansSC-Bold.ttf?url'
+import normal from './fonts/NotoSansSC-Regular.ttf?url'
+import heavy from './fonts/NotoSansSC-Bold.ttf?url'
 import { width } from './layout.js'
 
 async function load(pdf, url, weight) {
