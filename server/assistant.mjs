@@ -40,8 +40,9 @@ export async function assist(value, signal) {
   ].join('\n')
   const config = engine()
   const format = z.toJSONSchema(schema)
+  const strict = config.remote && process.env.RESUME_STRUCTURED_OUTPUT === '1'
   const messages = [
-    { role: 'system', content: system + (config.remote ? ' JSON 结构 ' + JSON.stringify(format) : '') },
+    { role: 'system', content: system + (config.remote && !strict ? ' JSON 结构 ' + JSON.stringify(format) : '') },
     {
       role: 'user',
       content: full
@@ -60,7 +61,14 @@ export async function assist(value, signal) {
     },
   ]
   const payload = config.remote
-    ? { messages, model: config.model, temperature: 0.25, response_format: { type: 'json_object' } }
+    ? {
+        messages,
+        model: config.model,
+        temperature: 0.25,
+        response_format: strict
+          ? { type: 'json_schema', json_schema: { name: form.mode, strict: true, schema: format } }
+          : { type: 'json_object' },
+      }
     : {
         messages,
         model: config.model,

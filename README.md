@@ -29,7 +29,7 @@ npm start
 
 ## 模型与席位
 
-本机默认连接 `127.0.0.1:11434` 的 Ollama，使用 `qwen3.5:9b`。通过 `RESUME_MODEL` 选择已安装模型。服务端可选用兼容 Chat Completions 的服务，设置 `RESUME_MODEL_URL` 为完整接口 URL，同时设置 `RESUME_MODEL_KEY` 和 `RESUME_MODEL`。模型需要支持 JSON 输出。云端配置会将正文、目标岗位、指令和建议稿发送给模型提供方，整份起草会发送输入的材料。模型密钥不进入浏览器。
+本机默认连接 `127.0.0.1:11434` 的 Ollama，使用 `qwen3.5:9b`。通过 `RESUME_MODEL` 选择已安装模型。服务端可选用兼容 Chat Completions 的服务，设置 `RESUME_MODEL_URL` 为完整接口 URL，同时设置 `RESUME_MODEL_KEY` 和 `RESUME_MODEL`。模型需要支持 JSON 输出。对于支持严格 JSON Schema 的模型服务，建议设置 `RESUME_STRUCTURED_OUTPUT=1` 约束起草和改写的返回字段。云端配置会将正文、目标岗位、指令和建议稿发送给模型提供方，整份起草会发送输入的材料。模型密钥不进入浏览器。
 
 AI 修改采用前检查新增数字、部分职责动词、丢失数字和条目数量减少。请逐条复核归属、语义、时间与数据，自动检查无法验证履历真伪。
 
