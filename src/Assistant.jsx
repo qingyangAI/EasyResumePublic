@@ -68,6 +68,8 @@ export function Wave() {
   )
 }
 export function Assistant({
+  career,
+  seed,
   doc,
   context,
   setContext,
@@ -82,7 +84,7 @@ export function Assistant({
   notify,
 }) {
   const [writing, write] = useState('')
-  const [material, collect] = useState('')
+  const [material, collect] = useState(seed || '')
   const [mode, switchMode] = useState(tab === 'draft' ? 'draft' : 'write')
   useEffect(() => {
     if (tab === 'draft' || tab === 'write') switchMode(tab)
@@ -454,7 +456,7 @@ export function Assistant({
         )}
         {tab === 'match' && (
           <JobMatch
-            {...{ doc, change, add, notify, modal, show, status }}
+            {...{ doc, change, add, notify, modal, show, status, career }}
             section={sections[active.key]}
             rewrite={() => send('根据目标岗位调整当前段落顺序与重点，仅使用简历已证明的事实。')}
           />

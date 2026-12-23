@@ -1,12 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 export function Modal({ close, title, large = false, children }) {
   const ref = useRef(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
+    const previous = document.activeElement
     dialog.showModal()
-    return () => dialog.close()
+    return () => {
+      dialog.close()
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+    }
   }, [])
   return (
     <dialog

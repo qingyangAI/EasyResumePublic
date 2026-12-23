@@ -43,6 +43,9 @@ import {
   X,
   Zap,
 } from 'lucide-react'
+import { Career } from './Career.jsx'
+import { PinJob } from './CareerForms.jsx'
+import { attach, detach, saveJob } from './career.js'
 import { Assistant } from './Assistant.jsx'
 import { api, silentLogin } from './api.js'
 import { Editor } from './Editor.jsx'
@@ -51,7 +54,7 @@ import { Dialogs, Style } from './Dialogs.jsx'
 import { Canvas, Reading } from './Canvas.jsx'
 import { createDoc, hasContent, sections, normalize } from './model.js'
 import { compact, layout } from './layout.js'
-import { store, remove, activate } from './storage.js'
+import { store, remove, activate, saveCareer } from './storage.js'
 
 const icons = {
   personalInfo: UserRound,
@@ -75,6 +78,18 @@ const start = { key: 'advantages', index: 0 }
 export default function App({ library }) {
   const [doc, setDoc] = useState(library.active)
   const [records, setRecords] = useState(library.list)
+  const [board, setBoard] = useState(library.career)
+  const [binding, bind] = useState(() => new URLSearchParams(location.search).get('job'))
+  const [hub, enter] = useState(() =>
+    location.pathname === '/jobs' ||
+    (location.pathname === '/' && library.career.jobs.length && !location.search)
+      ? { initial: binding, view: new URLSearchParams(location.search).get('view') || '' }
+      : null,
+  )
+  const [seed, prefill] = useState('')
+  const [pinning, setPin] = useState(null)
+  const job = board.jobs.find((j) => j.id === binding && j.links.some((link) => link.id === doc.id))
+  const scoped = job ? { ...doc, jd: job.jd } : doc
   const [saved, saveState] = useState('已保存至本机')
   const [modal, open] = useState(firstModal)
   const [message, tell] = useState(
@@ -102,6 +117,7 @@ export default function App({ library }) {
   const version = useRef(0)
   const pending = useRef(null)
   useEffect(() => {
+    if (hub) return
     if (!nav && (!mobile || !matchMedia('(max-width: 880px)').matches)) return
     const panel = document.querySelector(nav ? '.sidebar' : '.right-panel')
     const before = document.activeElement
@@ -125,7 +141,7 @@ export default function App({ library }) {
       document.removeEventListener('keydown', trap)
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
-  }, [nav, mobile, modal])
+  }, [nav, mobile, modal, hub])
   const pages = useMemo(() => layout(doc), [doc])
   const list = [doc, ...records.filter((d) => d.id !== doc.id)]
   function notify(text) {
@@ -195,17 +211,29 @@ export default function App({ library }) {
       })
   }
   useEffect(() => {
-    const url = modal === 'templates' ? '/templates' : modal === 'library' ? '/resumes' : '/editor/' + doc.id
+    if (hub) return
+    const url =
+      modal === 'templates'
+        ? '/templates'
+        : modal === 'library'
+          ? '/resumes'
+          : '/editor/' + doc.id + (job ? '?job=' + job.id : '')
     window.history.replaceState(null, '', url)
-  }, [doc.id, modal])
+  }, [doc.id, modal, hub, job?.id])
   function show(id) {
     setNav(false)
     open(id)
   }
-  function select(next) {
+  function select(next, bound = null, stored = false) {
     if (saved.includes('失败') && !window.confirm('当前修改未保存，确定离开吗？')) return
+    prefill('')
+    bind(
+      bound?.id ||
+        board.jobs.find((j) => j.links.some((link) => link.id === next.id && link.exclusive))?.id ||
+        '',
+    )
     setRecords([next, ...list.filter((r) => r.id !== next.id)])
-    if (list.some((r) => r.id === next.id)) {
+    if (stored || list.some((r) => r.id === next.id)) {
       activate(next.id)
       setDoc(next)
     } else persist(next)
@@ -221,7 +249,56 @@ export default function App({ library }) {
     previewMode(false)
     hide(false)
   }
+  async function commit(next, docs = [], association = null) {
+    try {
+      const updated = await saveCareer(next, docs, association)
+      setBoard(updated)
+      if (docs.length) setRecords((items) => [...docs, ...items])
+    } catch (e) {
+      window.alert('未能保存求职数据。' + e.message)
+      throw e
+    }
+  }
+  function pin(value, report = null) {
+    setPin({ doc: value, report })
+  }
+  function workspace(initial = job?.id, view = '') {
+    prefill('')
+    setPin(null)
+    show('')
+    back()
+    enter({ initial, view })
+  }
+  function fromJob(value, selectedJob, mode) {
+    enter(null)
+    select(value, selectedJob)
+    if (mode === 'practice') show('practice')
+    if (mode === 'match') {
+      assistant('match')
+      show('interview')
+    }
+  }
+  async function copy(value) {
+    if (!job) {
+      select(value)
+      return true
+    }
+    const next = { ...attach(job, value.id, true), primary: value.id }
+    const record = { ...value, jd: job.jd }
+    await commit(saveJob(board, next), [record])
+    select(record, next, true)
+    return true
+  }
+  const career = {
+    job,
+    pin,
+    back: () => workspace(job?.id, 'files'),
+    storeBenchmark: (benchmark) => commit(saveJob(board, { ...job, benchmark, benchmarkJD: job.jd })),
+  }
   async function drop(id) {
+    if (board.jobs.some((j) => j.links.some((l) => l.id === id))) {
+      await commit({ ...board, jobs: board.jobs.map((j) => detach(j, id)) })
+    }
     const rest = list.filter((r) => r.id !== id)
     const next = id === doc.id ? rest[0] || createDoc() : doc
     if (id === doc.id) select(next)
@@ -297,7 +374,7 @@ export default function App({ library }) {
   }
   useEffect(() => {
     function keydown(e) {
-      if (modal || e.isComposing) return
+      if (hub || pinning || modal || e.isComposing) return
       if (e.key === 'Escape') {
         if (preview) togglePreview()
         else if (nav) setNav(false)
@@ -322,6 +399,28 @@ export default function App({ library }) {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   })
+  if (hub)
+    return (
+      <Career
+        board={board}
+        list={list}
+        commit={commit}
+        open={fromJob}
+        draft={(text) => {
+          prefill(text)
+          bind('')
+          enter(null)
+          assistant('draft')
+        }}
+        exit={() => enter(null)}
+        status={status}
+        login={() => {
+          enter(null)
+          show('settings')
+        }}
+        {...hub}
+      />
+    )
   const active = [
     'personalInfo',
     ...doc.data.sectionOrder.filter(
@@ -353,6 +452,12 @@ export default function App({ library }) {
           </button>
         </div>
         <nav>
+          <button className="career-entry" onClick={() => workspace()}>
+            <BriefcaseBusiness />
+            我的岗位
+            <span className="flex" />
+            <span className="count">{board.jobs.filter((j) => !j.archived).length}</span>
+          </button>
           <button onClick={() => show('library')}>
             <FileStack />
             我的简历
@@ -377,10 +482,12 @@ export default function App({ library }) {
             <MessagesSquare />
             模拟面试
           </button>
-          <button onClick={() => show('team')}>
-            <Building2 />
-            顾问工作台
-          </button>
+          {(status?.team || !status?.login) && (
+            <button onClick={() => show('team')}>
+              <Building2 />
+              顾问工作台
+            </button>
+          )}
         </nav>
         <div className="outline-label">
           简历大纲
@@ -441,6 +548,12 @@ export default function App({ library }) {
                 <b>{doc.name}</b>
                 <ChevronDown />
               </button>
+              {job && (
+                <button className="job-badge tint" onClick={career.back} title="返回岗位">
+                  <BriefcaseBusiness />
+                  <span>{job.company || job.title}</span>
+                </button>
+              )}
               <button
                 className={'saved ' + (saved.includes('失败') ? 'failed' : '')}
                 onClick={() =>
@@ -550,6 +663,10 @@ export default function App({ library }) {
             <Canvas key={doc.id} {...{ pages, zoom, edit, selected, preview, focusId: target }} />
             {!preview && (
               <div className="mobile-actions">
+                <button onClick={() => workspace()}>
+                  <BriefcaseBusiness />
+                  岗位
+                </button>
                 <button onClick={() => setNav(true)}>
                   <ListOrdered />
                   大纲
@@ -597,19 +714,35 @@ export default function App({ library }) {
             )}
             <div className="assistant-host" hidden={editing || styling}>
               <Assistant
-                key={doc.id}
-                {...{ doc, context, setContext, edit, change, show, modal, status, tab, setTab, notify }}
-                add={select}
+                key={doc.id + (job?.id || '')}
+                seed={seed}
+                {...{
+                  doc: scoped,
+                  career,
+                  context,
+                  setContext,
+                  edit,
+                  change,
+                  show,
+                  modal,
+                  status,
+                  tab,
+                  setTab,
+                  notify,
+                }}
+                add={copy}
               />
             </div>
           </aside>
         </div>
       </div>
-      {modal === 'practice' && <Practice {...{ doc, change, show, status, notify }} add={select} />}
+      {modal === 'practice' && (
+        <Practice {...{ job, doc: scoped, change, show, status, notify }} add={copy} />
+      )}
       {modal && modal !== 'interview' && modal !== 'practice' && (
         <Dialogs
           key={modal}
-          {...{ modal, show, doc, list, change, select, drop, notify, edit, reload, status }}
+          {...{ modal, show, doc, list, change, select, drop, notify, edit, reload, status, board, pin }}
           add={select}
           aiDraft={() => assistant('draft')}
           restore={(v) => {
@@ -617,6 +750,21 @@ export default function App({ library }) {
             back()
             show('')
             notify('已恢复到选定版本')
+          }}
+        />
+      )}
+      {pinning && (
+        <PinJob
+          board={board}
+          {...pinning}
+          close={() => setPin(null)}
+          save={async (next, docs = []) => {
+            await commit(saveJob(board, next), docs, {
+              job: next.id,
+              doc: pinning.doc.id,
+              report: pinning.report,
+            })
+            workspace(next.id, 'files')
           }}
         />
       )}

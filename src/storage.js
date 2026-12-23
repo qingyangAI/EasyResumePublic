@@ -54,11 +54,12 @@ export async function loadLibrary() {
   }
   const list = (await documents.getAll()).sort((a, b) => b.updated - a.updated)
   const active = await settings.get('active')
+  const career = (await settings.get('career')) || { jobs: [], stories: [], revision: 0 }
   await transaction.done
   const path = location.pathname.split('/')
   if (pending) sessionStorage.removeItem('pending-resume')
   const id = !pending && path[1] === 'editor' ? path[2] : active
-  return { list, active: list.find((item) => item.id === id) ?? list[0], failed }
+  return { list, career, active: list.find((item) => item.id === id) ?? list[0], failed }
 }
 export async function activate(id) {
   return (await db).put('settings', id, 'active')
@@ -77,8 +78,11 @@ export async function store(doc, base) {
 export async function remove(id) {
   const tx = (await db).transaction(['settings', 'documents'], 'readwrite')
   await tx.objectStore('documents').delete(id)
-  await tx.objectStore('settings').delete('interview:' + id)
-  await tx.objectStore('settings').delete('practice:' + id)
+  const settings = tx.objectStore('settings')
+  for (const key of await settings.getAllKeys()) {
+    if (typeof key === 'string' && /^(interview|practice):/.test(key) && key.endsWith(':' + id))
+      await settings.delete(key)
+  }
   await tx.done
 }
 export async function interviewReport(id) {
@@ -116,4 +120,33 @@ export async function savePractice(id, value) {
   const database = await db
   if (!value) return database.delete('settings', 'practice:' + id)
   return database.put('settings', value, 'practice:' + id)
+}
+
+export async function saveCareer(board, documents = [], pin = null) {
+  const database = await db
+  const tx = database.transaction(['settings', 'documents'], 'readwrite')
+  const settings = tx.objectStore('settings')
+  const previous = await settings.get('career')
+  if ((previous?.revision || 0) !== board.revision) throw Error('其他页面已更新岗位，请刷新后重试。')
+  const next = { ...board, revision: board.revision + 1 }
+  const removed = previous?.jobs.filter((j) => !board.jobs.some((item) => item.id === j.id)) || []
+  if (removed.length) {
+    for (const key of await settings.getAllKeys()) {
+      if (
+        typeof key === 'string' &&
+        removed.some(
+          (j) => key.startsWith('interview:' + j.id + ':') || key.startsWith('practice:' + j.id + ':'),
+        )
+      )
+        await settings.delete(key)
+    }
+  }
+  if (pin?.report?.review) {
+    const key = 'interview:' + pin.job + ':' + pin.doc
+    if (!(await settings.get(key))) await settings.put(pin.report, key)
+  }
+  for (const record of documents) await tx.objectStore('documents').add(record)
+  await settings.put(next, 'career')
+  await tx.done
+  return next
 }

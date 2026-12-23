@@ -205,7 +205,7 @@ try {
   await click('查看 A4 排版')
   await page.locator('.viewport').waitFor()
   await click('返回编辑')
-  await page.locator('.mobile-actions button').nth(1).click()
+  await page.locator('.mobile-actions').getByRole('button', { name: '编辑', exact: true }).click()
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => !!document.activeElement.closest('.right-panel')), true)
   await page.locator('.field textarea').first().fill('手机端改写内容')

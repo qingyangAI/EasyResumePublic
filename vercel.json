@@ -5,6 +5,7 @@
     { "source": "/api/callback", "destination": "https://api.qingyang.ai/api/easyresume/callback" },
     { "source": "/api/studio", "destination": "https://api.qingyang.ai/api/easyresume/studio" },
     { "source": "/editor/:id", "destination": "/index.html" },
+    { "source": "/jobs", "destination": "/index.html" },
     { "source": "/templates", "destination": "/index.html" },
     { "source": "/resumes", "destination": "/index.html" }
   ]

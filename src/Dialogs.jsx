@@ -12,6 +12,7 @@ import {
   FilePlus2,
   FileText,
   History,
+  Link2,
   LoaderCircle,
   Plus,
   Printer,
@@ -262,6 +263,8 @@ export function Style({ doc, change }) {
   )
 }
 export function Dialogs({
+  pin,
+  board,
   modal,
   show,
   doc,
@@ -441,9 +444,16 @@ export function Dialogs({
                 <div>
                   <b>{r.name}</b>
                   <small>
-                    {r.data.personalInfo.name} {r.stage} · {new Date(r.updated).toLocaleDateString()}
+                    {r.data.personalInfo.name} {r.stage}{' '}
+                    {board.jobs.some((j) => j.links.some((link) => link.id === r.id && link.exclusive))
+                      ? '· 岗位专版'
+                      : '· 通用'}{' '}
+                    · {new Date(r.updated).toLocaleDateString()}
                   </small>
                 </div>
+              </button>
+              <button title="关联到岗位" onClick={() => pin(r)}>
+                <Link2 />
               </button>
               <button title="复制简历" onClick={() => add(createDoc({ ...r, name: r.name + ' 副本' }))}>
                 <Copy />

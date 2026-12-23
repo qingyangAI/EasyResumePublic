@@ -18,7 +18,8 @@ import { api } from './api.js'
 import { highlights, practiceCopy, practiceMaterial, reviewIssue } from './practice.js'
 import { introduced } from './interview.js'
 
-export function Practice({ doc, show, change, status, add, notify }) {
+export function Practice({ job, doc, show, change, status, add, notify }) {
+  const key = job ? job.id + ':' + doc.id : doc.id
   const [session, setSession] = useState(null)
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState('')
@@ -51,19 +52,19 @@ export function Practice({ doc, show, change, status, add, notify }) {
     input.context.length > 8000 ||
     JSON.stringify(input.lines).length + input.context.length > 16000
   useEffect(() => {
-    loadPractice(doc.id)
+    loadPractice(key)
       .then((value) => setSession(value || null))
       .catch(() => fail('无法读取面试记录，请稍后再试。'))
       .finally(() => setReady(true))
     return () => control.current?.abort()
-  }, [doc.id])
+  }, [key])
   useEffect(() => {
     const area = scroll.current
     if (area) area.scrollTop = recap || reading ? 0 : area.scrollHeight
   }, [next, recap, reading, busy, ready])
   function remember(value) {
     setSession(value)
-    savePractice(doc.id, value).catch(() => fail('本机保存失败，请暂时不要关闭窗口。'))
+    savePractice(key, value).catch(() => fail('本机保存失败，请暂时不要关闭窗口。'))
   }
   function reset() {
     if (!window.confirm('清除本次面试的回答和复盘？已另存的简历会保留。')) return
@@ -110,10 +111,10 @@ export function Practice({ doc, show, change, status, add, notify }) {
     remember({ ...session, recap: { ...recap, highlights: items } })
     choose(chosen.filter((i) => i !== index))
   }
-  function apply() {
+  async function apply() {
     try {
       const copy = practiceCopy(doc, session, selected)
-      add(copy)
+      if (!(await add(copy))) return
       notify('已另存面试优化版，原稿和面试记录已保留')
     } catch (e) {
       fail(e.message)
@@ -166,14 +167,23 @@ export function Practice({ doc, show, change, status, add, notify }) {
                   </p>
                 </div>
               </div>
-              <Field
-                name="目标岗位 JD"
-                value={doc.jd}
-                large
-                rows={5}
-                placeholder="粘贴职位描述，包含岗位职责、技能要求和加分项…"
-                change={(v) => change((d) => (d.jd = v))}
-              />
+              {job ? (
+                <div className="bound-jd">
+                  <b>
+                    {job.company} · {job.title}
+                  </b>
+                  <p>{doc.jd}</p>
+                </div>
+              ) : (
+                <Field
+                  name="目标岗位 JD"
+                  value={doc.jd}
+                  large
+                  rows={5}
+                  placeholder="粘贴职位描述，包含岗位职责、技能要求和加分项…"
+                  change={(v) => change((d) => (d.jd = v))}
+                />
+              )}
               {invalid && (
                 <small>
                   {!input.jd

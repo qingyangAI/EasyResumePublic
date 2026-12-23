@@ -21,17 +21,24 @@ import { Modal } from './Modal.jsx'
 import { Field } from './Editor.jsx'
 import { layout } from './layout.js'
 
-export function JobMatch({ doc, change, add, modal, show, notify, status, section, rewrite }) {
+export function JobMatch({ career, doc, change, add, modal, show, notify, status, section, rewrite }) {
   const [cache, setCache] = useState(null)
   const [ready, setReady] = useState(false)
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useState(career.job && modal === 'interview' ? 3 : 1)
   const [busy, setBusy] = useState('')
   const [warning, warn] = useState('')
   const [failure, fail] = useState('')
   const [chosen, choose] = useState({})
   const controller = useRef(null)
+  const job = career.job
+  const key = job ? job.id + ':' + doc.id : doc.id
   const jd = doc.jd.trim()
-  const report = cache?.jd === jd ? cache : null
+  const linked = job?.benchmarkJD === jd && job?.benchmark
+  const report = linked
+    ? { ...(cache?.jd === jd ? cache : {}), jd, benchmark: linked }
+    : cache?.jd === jd
+      ? cache
+      : null
   const target = keywords(doc)
   const evidence = evidenceFor(doc)
   const source = JSON.stringify(evidence.request)
@@ -55,7 +62,7 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
 
   useEffect(() => {
     let current = true
-    interviewReport(doc.id)
+    interviewReport(key)
       .then((item) => {
         if (current) setCache(item)
       })
@@ -65,14 +72,14 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
       current = false
       controller.current?.abort()
     }
-  }, [doc.id])
+  }, [key])
   function close() {
     controller.current?.abort()
     show('')
   }
   function remember(next) {
     setCache(next)
-    saveInterview(doc.id, next).catch(() => warn('本机报告保存失败，请保留当前页面。'))
+    saveInterview(key, next).catch(() => warn('本机报告保存失败，请保留当前页面。'))
   }
   async function run(mode) {
     if (busy) return
@@ -96,6 +103,7 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
     try {
       const response = await api('assist', compare ? { mode, jd } : evidence.request, abort.signal)
       if (abort.signal.aborted) return
+      if (compare && job) await career.storeBenchmark(response.answer)
       choose({})
       remember(
         compare
@@ -119,26 +127,43 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
     setPage(1)
     show('interview')
   }
-  function apply() {
+  async function apply() {
     const next = tailoredCopy(doc, benchmark.role, selected)
-    add(next)
+    if (!(await add(next))) return
     notify('已另存投递版，原简历已保留')
   }
   const action = review ? '查看我的优化建议' : '优化我的简历'
   return (
     <>
       <div className="match-heading">
-        <h3>面试官会看什么？</h3>
-        <p>粘贴 JD，看三档候选人的简历和面试追问，再对照自己的经历优化。</p>
+        <h3>{job ? '当前目标' : '面试官会看什么？'}</h3>
+        {!job && <p>粘贴 JD，看三档候选人的简历和面试追问，再对照自己的经历优化。</p>}
       </div>
-      <Field
-        name="岗位描述（JD）"
-        value={doc.jd}
-        large
-        rows={6}
-        change={(v) => change((d) => (d.jd = v))}
-        placeholder="粘贴目标岗位的职责、任职要求和加分项…"
-      />
+      {job ? (
+        <div className="bound-jd">
+          <b>
+            {job.company} · {job.title}
+          </b>
+          <p>{jd}</p>
+          <button className="textlink" onClick={career.back}>
+            查看岗位
+          </button>
+        </div>
+      ) : (
+        <Field
+          name="岗位描述（JD）"
+          value={doc.jd}
+          large
+          rows={6}
+          change={(v) => change((d) => (d.jd = v))}
+          placeholder="粘贴目标岗位的职责、任职要求和加分项…"
+        />
+      )}
+      {!job && jd && jd.length <= 8000 && (
+        <button className="textlink" onClick={() => career.pin(doc, report)}>
+          关联到岗位
+        </button>
+      )}
       <div className="jd-entry">
         <button className="primary wide" disabled={!ready || !jd || jd.length > 8000} onClick={open}>
           <ScanSearch />
@@ -170,15 +195,17 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
               <Sparkles />
               {action}
             </button>
-            <button
-              aria-label="删除本机分析报告"
-              title="删除本机分析报告"
-              onClick={() => {
-                if (window.confirm('删除这份简历在本机的分析报告？岗位描述和简历会保留。')) remember(null)
-              }}
-            >
-              <Trash2 />
-            </button>
+            {!job && (
+              <button
+                aria-label="删除本机分析报告"
+                title="删除本机分析报告"
+                onClick={() => {
+                  if (window.confirm('删除这份简历在本机的分析报告？岗位描述和简历会保留。')) remember(null)
+                }}
+              >
+                <Trash2 />
+              </button>
+            )}
           </div>
         )}
         {cache && !report && (
@@ -417,6 +444,11 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
                       )}
                     </div>
                     <div className="comparison-actions">
+                      {!mine && (
+                        <button className="soft" onClick={job ? career.back : () => career.pin(doc, report)}>
+                          {job ? '查看岗位' : '挂到岗位'}
+                        </button>
+                      )}
                       <button
                         className="textlink"
                         onClick={() => run(mine ? 'tailor' : 'benchmark')}
@@ -456,7 +488,7 @@ export function JobMatch({ doc, change, add, modal, show, notify, status, sectio
   )
 }
 
-function Candidate({ person, benchmark, page, jd }) {
+export function Candidate({ person, benchmark, page, jd }) {
   const [state, setState] = useState('')
   const name = '虚构候选人 ' + 'ABC'[page]
   async function downloadSample() {
